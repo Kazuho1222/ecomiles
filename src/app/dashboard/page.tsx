@@ -10,6 +10,7 @@ import { RecentAchievementsTracker } from "@/components/RecentAchievementsTracke
 import { ShareModal } from "@/components/ShareModal";
 import { SmartAutoSync } from "@/components/SmartAutoSync";
 import { Footer } from "@/components/Footer";
+import { BADGE_DEFINITIONS } from "@/lib/badges";
 import { checkAndAwardBadges } from "@/lib/badge-service";
 import {
 	calculateCedarTreeEquivalent,
@@ -20,10 +21,13 @@ import {
 	calculateSmartphoneCharges,
 } from "@/lib/eco-utils";
 import prisma from "@/lib/prisma";
+import { suggestHandleFromUser } from "@/lib/public-profile";
 import {
 	getActivityCalendarStats,
 	getCollectiveImpact,
 	getLeaderboard,
+	getUserPublicProfileSafe,
+	getUserSharePeriodMetrics,
 } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -102,9 +106,19 @@ export default async function DashboardPage() {
 		}),
 	]);
 
-	const leaderboardEntries = await getLeaderboard(5);
-	const collectiveImpact = await getCollectiveImpact();
-	const calendarStats = await getActivityCalendarStats(userId);
+	const [
+		leaderboardEntries,
+		collectiveImpact,
+		calendarStats,
+		sharePeriodMetrics,
+		publicProfile,
+	] = await Promise.all([
+		getLeaderboard(5),
+		getCollectiveImpact(),
+		getActivityCalendarStats(userId),
+		getUserSharePeriodMetrics(userId, Boolean(isDemoMode)),
+		getUserPublicProfileSafe(userId),
+	]);
 
 	const totalPoints = pointsStats._sum.points || 0;
 	const totalDistance = userStats._sum.distance || 0;
@@ -126,15 +140,16 @@ export default async function DashboardPage() {
 		ledBulbHours,
 	};
 
-	const shareData = {
-		totalPoints,
-		totalCO2Reduction,
-		iceSaved,
-		cedarTrees,
-		userName:
-			user?.name || clerkUser?.firstName || clerkUser?.username || "Athlete",
-		avatarUrl: clerkUser?.imageUrl,
-	};
+	const shareUserName =
+		user?.name || clerkUser?.firstName || clerkUser?.username || "Athlete";
+	const badgeIconByName = new Map(
+		BADGE_DEFINITIONS.map((b) => [b.name, b.icon]),
+	);
+	const earnedBadges = (user?.badges || []).map((ub) => ({
+		name: ub.badge.name,
+		icon: badgeIconByName.get(ub.badge.name) || "🏅",
+	}));
+	const suggestedHandle = suggestHandleFromUser(shareUserName, userId);
 
 	return (
 		<main className="flex min-h-screen flex-col items-center p-6 lg:p-12 bg-slate-50 dark:bg-black">
@@ -188,7 +203,16 @@ export default async function DashboardPage() {
 					</div>
 					<div className="h-8 w-px bg-slate-100 dark:bg-slate-800" />
 					<div className="flex items-center gap-3">
-						<ShareModal data={shareData} variant="compact" />
+						<ShareModal
+							metricsByPeriod={sharePeriodMetrics}
+							userName={shareUserName}
+							avatarUrl={clerkUser?.imageUrl}
+							earnedBadges={earnedBadges}
+							isDemoMode={Boolean(isDemoMode)}
+							initialPublicProfile={publicProfile}
+							suggestedHandle={suggestedHandle}
+							variant="compact"
+						/>
 
 						{user?.intervalsConnected ? (
 							<div className="flex items-center gap-2 px-3 py-1 bg-purple-50 dark:bg-purple-950/30 rounded-full border border-purple-100 dark:border-purple-900">

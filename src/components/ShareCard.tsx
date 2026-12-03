@@ -8,6 +8,7 @@ import {
 	Trees,
 } from "lucide-react";
 import type React from "react";
+import { SHARE_PERIOD_LABELS, type SharePeriod } from "@/lib/eco-utils";
 
 interface ShareCardProps {
 	data: {
@@ -17,6 +18,13 @@ interface ShareCardProps {
 		cedarTrees: number;
 		userName: string;
 		avatarUrl?: string;
+		period?: SharePeriod;
+		featuredBadge?: {
+			name: string;
+			icon: string;
+		} | null;
+		publicHandle?: string | null;
+		isDemoMode?: boolean;
 	};
 }
 
@@ -25,6 +33,10 @@ interface ShareCardProps {
  * 注意: html-to-image でのキャプチャを確実にするため、next/image ではなく標準の img タグを使用しています。
  */
 export const ShareCard: React.FC<ShareCardProps> = ({ data }) => {
+	const period = data.period ?? "total";
+	const periodLabel = SHARE_PERIOD_LABELS[period];
+	const initial = (data.userName || "A").slice(0, 1).toUpperCase();
+
 	return (
 		<div
 			id="share-card"
@@ -40,13 +52,21 @@ export const ShareCard: React.FC<ShareCardProps> = ({ data }) => {
 			<div className="absolute bottom-[-50px] left-[-50px] w-60 h-60 bg-emerald-400/20 rounded-full blur-2xl" />
 
 			{/* ヘッダー */}
-			<div className="flex justify-between items-center z-10 mb-14">
+			<div className="flex justify-between items-center z-10 mb-12">
 				<div>
-					<h1 className="text-7xl font-black tracking-tighter mb-1">
-						EcoMiles
-					</h1>
+					<div className="flex items-center gap-4 mb-1">
+						<h1 className="text-7xl font-black tracking-tighter">EcoMiles</h1>
+						<span className="px-4 py-1.5 rounded-full bg-white/20 border border-white/30 text-sm font-black tracking-wider">
+							{periodLabel}
+						</span>
+						{data.isDemoMode && (
+							<span className="px-3 py-1 rounded-full bg-amber-400/30 border border-amber-200/40 text-xs font-black tracking-wider text-amber-100">
+								DEMO
+							</span>
+						)}
+					</div>
 					<p className="text-xl font-bold opacity-90 tracking-widest text-emerald-100">
-						環境貢献レポート
+						環境貢献レポート（{periodLabel}）
 					</p>
 				</div>
 				<div className="bg-white/20 backdrop-blur-md p-4 px-6 rounded-[2rem] border border-white/30 flex items-center gap-4">
@@ -59,7 +79,7 @@ export const ShareCard: React.FC<ShareCardProps> = ({ data }) => {
 						/>
 					) : (
 						<div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center border-2 border-emerald-400/50">
-							<span className="text-xl font-black">{data.userName[0]}</span>
+							<span className="text-xl font-black">{initial}</span>
 						</div>
 					)}
 					<div>
@@ -74,7 +94,7 @@ export const ShareCard: React.FC<ShareCardProps> = ({ data }) => {
 			</div>
 
 			{/* メイングリッド */}
-			<div className="grid grid-cols-2 gap-6 z-10 items-stretch mb-10">
+			<div className="grid grid-cols-2 gap-6 z-10 items-stretch mb-8">
 				<div className="bg-white/10 backdrop-blur-md p-8 rounded-[2.5rem] border border-white/20 flex flex-col justify-center shadow-inner">
 					<div className="flex items-center gap-3 mb-2">
 						<div className="p-2.5 bg-emerald-400 rounded-xl text-emerald-900">
@@ -88,6 +108,16 @@ export const ShareCard: React.FC<ShareCardProps> = ({ data }) => {
 						</span>
 						<span className="text-4xl font-black opacity-60">kg</span>
 					</div>
+					{data.featuredBadge && (
+						<div className="mt-5 inline-flex items-center gap-2.5 self-start px-4 py-2 rounded-2xl bg-amber-400/20 border border-amber-200/40">
+							<span className="text-2xl leading-none">
+								{data.featuredBadge.icon}
+							</span>
+							<span className="text-sm font-black tracking-wide text-amber-100">
+								バッジ獲得: {data.featuredBadge.name}
+							</span>
+						</div>
+					)}
 				</div>
 
 				<div className="grid grid-cols-2 gap-5">
@@ -126,7 +156,7 @@ export const ShareCard: React.FC<ShareCardProps> = ({ data }) => {
 							<div className="flex items-center gap-2 mb-1 opacity-70">
 								<Coins size={20} />
 								<span className="text-xs font-black tracking-widest">
-									累計獲得ポイント
+									{periodLabel}獲得ポイント
 								</span>
 							</div>
 							<div className="flex items-baseline gap-2">
@@ -152,7 +182,9 @@ export const ShareCard: React.FC<ShareCardProps> = ({ data }) => {
 						一緒に始めよう
 					</p>
 					<p className="text-xl font-black tracking-tight text-emerald-200/80">
-						ecomiles-omega.vercel.app
+						{data.publicHandle
+							? `ecomiles-omega.vercel.app/u/${data.publicHandle}`
+							: "ecomiles-omega.vercel.app"}
 					</p>
 				</div>
 				<div className="flex flex-col items-end gap-1.5">

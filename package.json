@@ -6,7 +6,8 @@
 		"dev": "next dev",
 		"build": "prisma generate && next build",
 		"start": "next start",
-		"lint": "eslint"
+		"lint": "biome lint",
+		"format": "biome format --write"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
@@ -30,6 +31,7 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
+		"@biomejs/biome": "^2.6.9",
 		"@tailwindcss/postcss": "^4",
 		"@types/canvas-confetti": "^1.9.0",
 		"@types/node": "^26",
@@ -37,8 +39,6 @@
 		"@types/react": "^19",
 		"@types/react-dom": "^19",
 		"dotenv": "^18.0.10",
-		"eslint": "^10",
-		"eslint-config-next": "16.4.6",
 		"prisma": "^7.10.1",
 		"shadcn": "^4.23.1",
 		"shadcn-ui": "^0.9.5",
@@ -52,6 +52,8 @@
 		"brace-expansion": "^2.0.1",
 		"postcss": "^8.4.31",
 		"find-my-way": "^9.6.1",
-		"valibot": "^1.4.2"
+		"valibot": "^1.4.2",
+		"effect": "^3.22.5",
+		"minimatch": "^11.0.9"
 	}
 }
