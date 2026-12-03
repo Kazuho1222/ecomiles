@@ -62,3 +62,87 @@ export const LED_BULB_HOUR_CO2 = 0.002;
 export const calculateLEDBulbHours = (co2ReductionKg: number): number => {
 	return co2ReductionKg / LED_BULB_HOUR_CO2;
 };
+
+export type SharePeriod = "total" | "month" | "week";
+
+export const SHARE_PERIOD_LABELS: Record<SharePeriod, string> = {
+	total: "累計",
+	month: "今月",
+	week: "今週",
+};
+
+export interface EcoImpactMetrics {
+	totalPoints: number;
+	totalDistance: number;
+	activityCount: number;
+	totalCO2Reduction: number;
+	iceSaved: number;
+	cedarTrees: number;
+	lifespanExtension: number;
+	smartphoneCharges: number;
+	ledBulbHours: number;
+}
+
+export const buildEcoImpactMetrics = (
+	totalDistance: number,
+	totalPoints: number,
+	activityCount: number,
+): EcoImpactMetrics => {
+	const totalCO2Reduction = calculateCO2Reduction(totalDistance);
+	return {
+		totalPoints,
+		totalDistance,
+		activityCount,
+		totalCO2Reduction,
+		iceSaved: calculateIceMeltingPrevention(totalCO2Reduction),
+		cedarTrees: calculateCedarTreeEquivalent(totalCO2Reduction),
+		lifespanExtension: calculateEarthLifespanExtension(totalCO2Reduction),
+		smartphoneCharges: calculateSmartphoneCharges(totalCO2Reduction),
+		ledBulbHours: calculateLEDBulbHours(totalCO2Reduction),
+	};
+};
+
+export const normalizeSharePeriod = (value?: string | null): SharePeriod => {
+	if (value === "week" || value === "month" || value === "total") {
+		return value;
+	}
+	return "total";
+};
+
+export const buildShareText = (
+	metrics: Pick<
+		EcoImpactMetrics,
+		"totalCO2Reduction" | "cedarTrees" | "totalPoints" | "totalDistance"
+	>,
+	options: {
+		period: SharePeriod;
+		badgeName?: string;
+		profileUrl?: string;
+	},
+): string => {
+	const periodPrefix =
+		options.period === "total" ? "これまで" : SHARE_PERIOD_LABELS[options.period];
+	const badgeLine = options.badgeName
+		? `🏆 バッジ「${options.badgeName}」を獲得！\n`
+		: "";
+	const lines = [
+		`🌱 EcoMilesで${periodPrefix}のエコ移動を記録しました！`,
+		`${badgeLine}・CO2削減量: ${metrics.totalCO2Reduction.toFixed(2)} kg（杉の木 ${metrics.cedarTrees.toFixed(2)} 本分）`,
+		`・移動距離: ${metrics.totalDistance.toFixed(1)} km / ${metrics.totalPoints.toLocaleString()} pts`,
+		"",
+		"#EcoMiles #エコ移動 #サステナブル",
+	];
+	if (options.profileUrl) {
+		lines.push(options.profileUrl);
+	}
+	return lines.join("\n");
+};
+
+export const buildXShareIntentUrl = (text: string, url?: string): string => {
+	const params = new URLSearchParams();
+	params.set("text", text);
+	if (url) {
+		params.set("url", url);
+	}
+	return `https://twitter.com/intent/tweet?${params.toString()}`;
+};

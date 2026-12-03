@@ -4,6 +4,7 @@ const isPublicRoute = createRouteMatcher([
 	"/sign-in(.*)",
 	"/sign-up(.*)",
 	"/",
+	"/u/(.*)", // 公開プロフィール・動的OGPルートを公開
 	"/api/intervals/webhook(.*)", // Webhookを公開ルートに指定
 	"/privacy",
 ]);
