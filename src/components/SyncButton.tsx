@@ -183,12 +183,18 @@ export function SyncButton({ provider = "intervals" }: SyncButtonProps) {
 			size="sm"
 			onClick={handleSync}
 			disabled={isSyncing}
-			className="flex items-center gap-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 transition-colors"
+			aria-label={isSyncing ? "データを同期中" : "データを更新"}
+			title="データを更新"
+			className="flex items-center gap-2 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 transition-colors max-sm:size-9 max-sm:px-0"
 		>
 			<RefreshCw
 				className={`h-4 w-4 ${isSyncing ? "animate-spin text-emerald-500" : ""}`}
 			/>
-			{isSyncing ? "同期中..." : "データを更新"}
+			{/* スマホでは履歴見出しと横並びで窮屈になるためアイコンのみ表示し、
+			    sm以上でラベルを出す。同期中はアイコンの回転で状態を示す */}
+			<span className="hidden sm:inline">
+				{isSyncing ? "同期中..." : "データを更新"}
+			</span>
 		</Button>
 	);
 }
