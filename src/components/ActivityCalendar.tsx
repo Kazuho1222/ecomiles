@@ -79,10 +79,14 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 		};
 	}, [hoveredEl, pinnedEl]);
 
-	// 固定表示は、カレンダー外のタップ/クリックか Esc で解除する
+	// 固定表示は、カレンダー外のタップ/クリックか Esc で解除する。
+	// 解除判定は pointerdown ではなく click で行う: pointerdown だと
+	// カレンダー外からスクロールを始めるタッチ自体が「外側タップ」と
+	// 誤判定され、画面外に出ていないのに固定が外れてしまうため。
+	// スクロールのドラッグでは click は発火しないので誤判定しない。
 	useEffect(() => {
 		if (!pinnedDay) return;
-		const onPointerDown = (e: PointerEvent) => {
+		const onClickOutside = (e: MouseEvent) => {
 			if (
 				containerRef.current &&
 				e.target instanceof Node &&
@@ -94,10 +98,10 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 		const onKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") setPinnedDay(null);
 		};
-		document.addEventListener("pointerdown", onPointerDown);
+		document.addEventListener("click", onClickOutside);
 		document.addEventListener("keydown", onKeyDown);
 		return () => {
-			document.removeEventListener("pointerdown", onPointerDown);
+			document.removeEventListener("click", onClickOutside);
 			document.removeEventListener("keydown", onKeyDown);
 		};
 	}, [pinnedDay]);
