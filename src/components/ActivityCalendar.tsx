@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Bike, Calendar, Footprints, SportShoe } from "lucide-react";
 import type React from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 interface ActivityCalendarProps {
 	stats: Record<string, { total: number; types: Record<string, number> }>;
@@ -12,14 +12,99 @@ interface ActivityCalendarProps {
 export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 	stats,
 }) => {
-	const [hoveredDay, setHoveredDay] = useState<{
+	type TooltipDay = {
 		key: string;
 		date: Date;
 		distance: number;
 		types: Record<string, number>;
 		x: number;
 		y: number;
-	} | null>(null);
+		el: HTMLElement;
+		visible: boolean;
+	};
+
+	// ホバーは一時表示、タップ/クリックで選んだ日は固定（pinned）表示。
+	// 表示優先度はホバー > 固定で、ホバーが外れると固定表示に戻る。
+	const [hoveredDay, setHoveredDay] = useState<TooltipDay | null>(null);
+	const [pinnedDay, setPinnedDay] = useState<TooltipDay | null>(null);
+	const displayDay = hoveredDay ?? pinnedDay;
+	const containerRef = useRef<HTMLDivElement>(null);
+
+	// ツールチップは position: fixed で表示するため、スクロール/リサイズ時に
+	// アンカーセルの現在位置から座標を再計算する。固定表示はアンカーが画面外に
+	// 出たら状態を保持したままツールチップだけを隠し、画面内に戻ったら再表示する
+	// （獲得バッジのツールチップがフォーカスを保持する挙動に合わせる）。
+	const hoveredEl = hoveredDay?.el;
+	const pinnedEl = pinnedDay?.el;
+	useEffect(() => {
+		if (!hoveredEl && !pinnedEl) return;
+		let raf = 0;
+		const updateOne = (
+			prev: TooltipDay | null,
+			el: HTMLElement | undefined,
+			pinned: boolean,
+		): TooltipDay | null => {
+			if (!prev || !el || prev.el !== el) return prev;
+			const rect = el.getBoundingClientRect();
+			const outOfView =
+				rect.bottom < 0 ||
+				rect.top > window.innerHeight ||
+				rect.right < 0 ||
+				rect.left > window.innerWidth;
+			if (outOfView) {
+				// ホバーは一時表示なので閉じる。固定表示は状態を保持して隠すだけ
+				if (!pinned) return null;
+				return prev.visible ? { ...prev, visible: false } : prev;
+			}
+			return {
+				...prev,
+				x: rect.left + rect.width / 2,
+				y: rect.top,
+				visible: true,
+			};
+		};
+		const update = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(() => {
+				setHoveredDay((prev) => updateOne(prev, hoveredEl, false));
+				setPinnedDay((prev) => updateOne(prev, pinnedEl, true));
+			});
+		};
+		window.addEventListener("scroll", update, true);
+		window.addEventListener("resize", update);
+		return () => {
+			window.removeEventListener("scroll", update, true);
+			window.removeEventListener("resize", update);
+			cancelAnimationFrame(raf);
+		};
+	}, [hoveredEl, pinnedEl]);
+
+	// 固定表示は、カレンダー外のタップ/クリックか Esc で解除する。
+	// 解除判定は pointerdown ではなく click で行う: pointerdown だと
+	// カレンダー外からスクロールを始めるタッチ自体が「外側タップ」と
+	// 誤判定され、画面外に出ていないのに固定が外れてしまうため。
+	// スクロールのドラッグでは click は発火しないので誤判定しない。
+	useEffect(() => {
+		if (!pinnedDay) return;
+		const onClickOutside = (e: MouseEvent) => {
+			if (
+				containerRef.current &&
+				e.target instanceof Node &&
+				!containerRef.current.contains(e.target)
+			) {
+				setPinnedDay(null);
+			}
+		};
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setPinnedDay(null);
+		};
+		document.addEventListener("click", onClickOutside);
+		document.addEventListener("keydown", onKeyDown);
+		return () => {
+			document.removeEventListener("click", onClickOutside);
+			document.removeEventListener("keydown", onKeyDown);
+		};
+	}, [pinnedDay]);
 
 	// 過去6ヶ月分の日付リストを生成
 	const days = useMemo(() => {
@@ -100,7 +185,10 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 	}, [weeks]);
 
 	return (
-		<div className="isolate p-8 bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
+		<div
+			ref={containerRef}
+			className="isolate p-8 bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden"
+		>
 			<div className="flex items-center gap-3 mb-8">
 				<div className="p-2 bg-emerald-50 dark:bg-emerald-950/30 rounded-xl">
 					<Calendar
@@ -175,6 +263,28 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 															...day,
 															x: rect.left + rect.width / 2,
 															y: rect.top,
+															el: e.currentTarget,
+															visible: true,
+														});
+													}}
+													onClick={(e) => {
+														// タップ/クリックで固定表示を切り替える。
+														// 固定中はスクロールで画面外に出ても保持され、
+														// 同じ日の再タップ・カレンダー外タップ・Escで解除する
+														if (!day) return;
+														setHoveredDay(null);
+														if (pinnedDay?.key === day.key) {
+															setPinnedDay(null);
+															return;
+														}
+														const rect =
+															e.currentTarget.getBoundingClientRect();
+														setPinnedDay({
+															...day,
+															x: rect.left + rect.width / 2,
+															y: rect.top,
+															el: e.currentTarget,
+															visible: true,
 														});
 													}}
 													onMouseLeave={() => setHoveredDay(null)}
@@ -210,15 +320,15 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 
 			{/* ツールチップ (Fixed: コンテナの制約を受けず常に最前面) */}
 			<AnimatePresence>
-				{hoveredDay && (
+				{displayDay && displayDay.visible && (
 					<motion.div
 						initial={{ opacity: 0, scale: 0.95 }}
 						animate={{ opacity: 1, scale: 1 }}
 						exit={{ opacity: 0, scale: 0.95 }}
 						className="fixed z-40 pointer-events-none"
 						style={{
-							left: hoveredDay.x,
-							top: hoveredDay.y,
+							left: displayDay.x,
+							top: displayDay.y,
 							translateX: "-50%",
 							translateY: "-100%",
 						}}
@@ -226,7 +336,7 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 						<div className="bg-slate-900 dark:bg-white text-white dark:text-slate-900 px-4 py-3 rounded-2xl shadow-2xl text-[10px] whitespace-nowrap flex flex-col items-center gap-2 border border-white/10 dark:border-slate-200 min-w-[110px] mb-3 relative">
 							<div className="flex flex-col items-center">
 								<span className="font-bold opacity-60">
-									{hoveredDay.date.toLocaleDateString("ja-JP", {
+									{displayDay.date.toLocaleDateString("ja-JP", {
 										month: "short",
 										day: "numeric",
 										weekday: "short",
@@ -234,36 +344,36 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 									})}
 								</span>
 								<span className="text-base font-black">
-									{hoveredDay.distance.toFixed(1)}
+									{displayDay.distance.toFixed(1)}
 									<small className="ml-0.5 font-bold opacity-70 italic">
 										km
 									</small>
 								</span>
 							</div>
 
-							{Object.keys(hoveredDay.types).length > 0 && (
+							{Object.keys(displayDay.types).length > 0 && (
 								<div className="flex gap-3 pt-2 border-t border-white/10 dark:border-slate-100 w-full justify-center">
-									{hoveredDay.types.Ride && (
+									{displayDay.types.Ride && (
 										<div className="flex items-center gap-1">
 											<Bike size={12} className="text-orange-500" />
 											<span className="font-black">
-												{hoveredDay.types.Ride.toFixed(1)}
+												{displayDay.types.Ride.toFixed(1)}
 											</span>
 										</div>
 									)}
-									{hoveredDay.types.Run && (
+									{displayDay.types.Run && (
 										<div className="flex items-center gap-1">
 											<SportShoe size={12} className="text-blue-500" />
 											<span className="font-black">
-												{hoveredDay.types.Run.toFixed(1)}
+												{displayDay.types.Run.toFixed(1)}
 											</span>
 										</div>
 									)}
-									{hoveredDay.types.Walk && (
+									{displayDay.types.Walk && (
 										<div className="flex items-center gap-1">
 											<Footprints size={12} className="text-emerald-500" />
 											<span className="font-black">
-												{hoveredDay.types.Walk.toFixed(1)}
+												{displayDay.types.Walk.toFixed(1)}
 											</span>
 										</div>
 									)}
