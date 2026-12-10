@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Bike, Calendar, Footprints, SportShoe } from "lucide-react";
 import type React from "react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 interface ActivityCalendarProps {
 	stats: Record<string, { total: number; types: Record<string, number> }>;
@@ -19,7 +19,43 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 		types: Record<string, number>;
 		x: number;
 		y: number;
+		el: HTMLElement;
 	} | null>(null);
+
+	// ツールチップは position: fixed で表示するため、スクロール/リサイズ時に
+	// アンカーセルの現在位置から座標を再計算する（画面外に出たら閉じる）
+	const hoveredEl = hoveredDay?.el;
+	useEffect(() => {
+		if (!hoveredEl) return;
+		let raf = 0;
+		const update = () => {
+			cancelAnimationFrame(raf);
+			raf = requestAnimationFrame(() => {
+				const rect = hoveredEl.getBoundingClientRect();
+				if (
+					rect.bottom < 0 ||
+					rect.top > window.innerHeight ||
+					rect.right < 0 ||
+					rect.left > window.innerWidth
+				) {
+					setHoveredDay(null);
+					return;
+				}
+				setHoveredDay((prev) =>
+					prev && prev.el === hoveredEl
+						? { ...prev, x: rect.left + rect.width / 2, y: rect.top }
+						: prev,
+				);
+			});
+		};
+		window.addEventListener("scroll", update, true);
+		window.addEventListener("resize", update);
+		return () => {
+			window.removeEventListener("scroll", update, true);
+			window.removeEventListener("resize", update);
+			cancelAnimationFrame(raf);
+		};
+	}, [hoveredEl]);
 
 	// 過去6ヶ月分の日付リストを生成
 	const days = useMemo(() => {
@@ -175,6 +211,23 @@ export const ActivityCalendar: React.FC<ActivityCalendarProps> = ({
 															...day,
 															x: rect.left + rect.width / 2,
 															y: rect.top,
+															el: e.currentTarget,
+														});
+													}}
+													onClick={(e) => {
+														// タッチデバイス向け: タップで表示/非表示を切り替える
+														if (!day) return;
+														if (hoveredDay?.key === day.key) {
+															setHoveredDay(null);
+															return;
+														}
+														const rect =
+															e.currentTarget.getBoundingClientRect();
+														setHoveredDay({
+															...day,
+															x: rect.left + rect.width / 2,
+															y: rect.top,
+															el: e.currentTarget,
 														});
 													}}
 													onMouseLeave={() => setHoveredDay(null)}
