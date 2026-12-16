@@ -43,7 +43,7 @@
 		"shadcn": "^4.24.1",
 		"shadcn-ui": "^0.9.5",
 		"tailwindcss": "^4",
-		"tsx": "^4.23.15",
+		"tsx": "^4.23.16",
 		"typescript": "^7"
 	},
 	"overrides": {
