@@ -8,6 +8,13 @@ updates:
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
+    ignore:
+      # Prisma 8 は破壊的変更が大きい（prisma generate 廃止等）ため、
+      # メジャー更新は移行作業とセットで手動対応する（#439）
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/client"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions のアップデート設定
   - package-ecosystem: "github-actions"
