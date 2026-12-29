@@ -5,13 +5,13 @@ import { ActivityCalendar } from "@/components/ActivityCalendar";
 import { BadgeList } from "@/components/BadgeList";
 import { CollectiveImpactCard } from "@/components/CollectiveImpact";
 import { DashboardDrilldown } from "@/components/DashboardDrilldown";
+import { Footer } from "@/components/Footer";
 import { Leaderboard } from "@/components/Leaderboard";
 import { RecentAchievementsTracker } from "@/components/RecentAchievementsTracker";
 import { ShareModal } from "@/components/ShareModal";
 import { SmartAutoSync } from "@/components/SmartAutoSync";
-import { Footer } from "@/components/Footer";
-import { BADGE_DEFINITIONS } from "@/lib/badges";
 import { checkAndAwardBadges } from "@/lib/badge-service";
+import { BADGE_DEFINITIONS } from "@/lib/badges";
 import {
 	calculateCedarTreeEquivalent,
 	calculateCO2Reduction,
@@ -64,7 +64,7 @@ export default async function DashboardPage() {
 	});
 
 	const isDemoMode = user?.activities.some((a) =>
-		a.intervalsActivityId?.startsWith("demo-")
+		a.intervalsActivityId?.startsWith("demo-"),
 	);
 
 	// デモモードかどうかに応じて、集計対象からデモデータを除外するか決定する
@@ -164,7 +164,8 @@ export default async function DashboardPage() {
 								現在はデモモードで表示しています
 							</p>
 							<p className="text-[10px] font-bold text-amber-700 dark:text-amber-400">
-								実際のアクティビティを同期するには Intervals.icu と連携してください。
+								実際のアクティビティを同期するには Intervals.icu
+								と連携してください。
 							</p>
 						</div>
 					</div>
